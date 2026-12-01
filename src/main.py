@@ -7,6 +7,7 @@ import end_screens
 import game_logic
 import input_handler
 import ui
+import vs_mode
 import word_manager
 import score_tracker
 
@@ -27,13 +28,14 @@ class App:
         self.running = True
         self.screen_state = "start"
         self.difficulty = None
+        self.vs_game = None
 
         # Current guess entered by the player.
         self.current_guess = ""
         self.guesses = []
         self.error_message = ""
         self.target_word = None
-        
+
         self.score = 0
         self.hint_used = False
         self.vowel_hint = None
@@ -61,8 +63,24 @@ class App:
         if action == "quit":
             self.running = False
 
+        # Requirement 16.1: Navigate from start screen to mode selection screen
         elif self.screen_state == "start" and action == "enter":
-            self.screen_state = "difficulty"
+            self.screen_state = "mode"
+
+        # Requirement 16.1 & 16.2: Handle SOLO or VS selection
+        elif self.screen_state == "mode":
+            selected_mode = None
+
+            if action == "click":
+                selected_mode = ui.get_mode_click(value)
+            elif action == "letter" and value in ("S", "V"):
+                selected_mode = "SOLO" if value == "S" else "VS"
+
+            if selected_mode == "SOLO":
+                self.screen_state = "difficulty"
+            elif selected_mode == "VS":
+                self.vs_game = vs_mode.VSGame()
+                self.screen_state = "vs"
 
         elif self.screen_state == "difficulty":
             selected_difficulty = None
@@ -77,12 +95,21 @@ class App:
                 self.difficulty = selected_difficulty
                 self.reset_game()
                 self.screen_state = "playing"
-            
-        elif self.screen_state == "playing" and action == "click":
-            print("GAME CLICK:", value)
-            print("BUTTON RECT:", ui.HINT_BUTTON)
-            print("COLLISION:", ui.HINT_BUTTON.collidepoint(value))
 
+        # Requirement 16: VS mode gameplay controls
+        elif self.screen_state == "vs" and self.vs_game is not None:
+            if action == "letter":
+                self.vs_game.add_letter(value)
+            elif action == "backspace":
+                self.vs_game.remove_letter()
+            elif action == "enter":
+                if self.vs_game.game_over:
+                    prev = self.vs_game.target_word
+                    self.vs_game = vs_mode.VSGame(previous_word=prev)
+                else:
+                    self.vs_game.submit_guess()
+
+        elif self.screen_state == "playing" and action == "click":
             if ui.HINT_BUTTON.collidepoint(value) and not self.hint_used:
                 self.vowel_hint = game_logic.get_vowel_hint(
                     self.target_word
@@ -90,12 +117,7 @@ class App:
                 self.hint_used = True
                 self.score -= score_tracker.calculate_hint_penalty()
 
-                print("HINT ACTIVATED!")
-                print("VOWEL HINT:", self.vowel_hint)
-                print("CURRENT SCORE:", self.score)
-
         elif self.screen_state == "playing" and action == "letter":
-            # Only allow letters of the correct length in the current guess.
             if len(self.current_guess) < word_length:
                 self.current_guess += value
                 self.error_message = ""
@@ -111,21 +133,14 @@ class App:
                 states = game_logic.evaluate_guess(
                     self.current_guess, self.target_word
                 )
-                
-                # Requirement 12.1: Award points for correctly placed letters.
-                self.score += score_tracker.calculate_letter_points(states)
-                print("Guess:", self.current_guess)
-                print("Letter states:", states)
-                print("Current score:", self.score)         
 
+                self.score += score_tracker.calculate_letter_points(states)
                 self.guesses.append((self.current_guess, states))
 
                 if game_logic.check_win(self.current_guess, self.target_word):
-                    # Requirement 12.2: Bonus for winning in fewer guesses.
                     self.score += score_tracker.calculate_win_bonus(
                         len(self.guesses)
-
-                     )
+                    )
                     self.screen_state = "won"
                 elif game_logic.has_lost(
                     self.guesses, self.target_word
@@ -139,7 +154,8 @@ class App:
 
         elif self.screen_state in ("won", "lost"):
             if action == "enter" or (
-                    action == "click" and end_screens.is_retry_click(value)):
+                action == "click" and end_screens.is_retry_click(value)
+            ):
                 self.screen_state = "difficulty"
 
     def draw_screen(self):
@@ -153,6 +169,9 @@ class App:
         if self.screen_state == "start":
             ui.draw_start_screen(self.screen, self.fonts)
 
+        elif self.screen_state == "mode":
+            ui.draw_mode_screen(self.screen, self.fonts)
+
         elif self.screen_state == "difficulty":
             if self.target_word is None:
                 self.screen.fill(ui.BACKGROUND)
@@ -165,17 +184,20 @@ class App:
                 )
             ui.draw_difficulty_screen(self.screen, self.fonts)
 
+        elif self.screen_state == "vs":
+            ui.draw_vs_screen(self.screen, self.fonts, self.vs_game)
+
         elif self.screen_state == "playing":
             ui.draw_game_placeholder(
                 self.screen,
                 self.fonts,
                 self.current_guess,
                 self.guesses,
-                  self.error_message,
-                  word_length,
-                  self.score,
-                  vowel_hint=self.vowel_hint,
-                  hint_used=self.hint_used
+                self.error_message,
+                word_length,
+                self.score,
+                vowel_hint=self.vowel_hint,
+                hint_used=self.hint_used
             )
 
         elif self.screen_state == "won":
@@ -208,14 +230,10 @@ class App:
         """Run the main game loop until the window is closed."""
 
         while self.running:
-
-            # Check for new events.
             for action, value in input_handler.get_actions():
                 self.screen_transitions(action, value)
 
-            # Draw new/updated screen.
             self.draw_screen()
-
             self.clock.tick(FPS)
 
         pygame.quit()
