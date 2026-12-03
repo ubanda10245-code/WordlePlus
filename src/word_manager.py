@@ -5,6 +5,7 @@ import random
 
 BASE_DIR = Path(__file__).resolve().parent
 
+# (dictionary_path, word_length)
 DIFFICULTY_CONFIG = {
     "EASY": (BASE_DIR / "word_dictionary_easy.txt", 4),
     "MEDIUM": (BASE_DIR / "word_dictionary_medium.txt", 5),

@@ -21,17 +21,20 @@ class VSGame:
         self.winner = None  # 1, 2, or "TIE"
         self.game_over = False
 
+
     def add_letter(self, letter):
         """Append a letter to the active player's guess."""
         if not self.game_over and len(self.current_guess) < VS_WORD_LENGTH:
             self.current_guess += letter
             self.error_message = ""
 
+
     def remove_letter(self):
         """Remove the last letter from the active player's guess."""
         if not self.game_over:
             self.current_guess = self.current_guess[:-1]
             self.error_message = ""
+
 
     def submit_guess(self):
         """Validate and evaluate the current player's guess, then switch turns."""

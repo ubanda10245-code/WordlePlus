@@ -13,7 +13,6 @@ import score_tracker
 
 FPS = 60
 
-
 class App:
     def __init__(self):
         """Create main window."""
@@ -40,6 +39,7 @@ class App:
         self.hint_used = False
         self.vowel_hint = None
 
+
     def reset_game(self):
         """Start a new game with an empty board and a new target word."""
         self.target_word = word_manager.choose_word(
@@ -52,6 +52,7 @@ class App:
         self.hint_used = False
         self.vowel_hint = None
 
+
     def screen_transitions(self, action, value):
         """Update screen state based on user events."""
 
@@ -60,8 +61,22 @@ class App:
             if self.difficulty else 5
         )
 
+        # handle quitting or returning to the start screen
         if action == "quit":
             self.running = False
+        elif (
+            action == "click"
+            and (
+                self.screen_state == "playing"
+                or (
+                    self.screen_state == "vs"
+                    and self.vs_game is not None
+                    and not self.vs_game.game_over
+                )
+            )
+            and ui.EXIT_BUTTON.collidepoint(value)
+        ):
+            self.screen_state = "start"
 
         # Requirement 16.1: Navigate from start screen to mode selection screen
         elif self.screen_state == "start" and action == "enter":
@@ -98,16 +113,25 @@ class App:
 
         # Requirement 16: VS mode gameplay controls
         elif self.screen_state == "vs" and self.vs_game is not None:
-            if action == "letter":
+            if (
+                self.vs_game.game_over
+                and action == "click"
+                and end_screens.is_title_click(value)
+            ):
+                self.screen_state = "start"
+            elif self.vs_game.game_over and (
+                action == "enter" or (
+                    action == "click" and end_screens.is_retry_click(value)
+                )
+            ):
+                prev = self.vs_game.target_word
+                self.vs_game = vs_mode.VSGame(previous_word=prev)
+            elif action == "letter":
                 self.vs_game.add_letter(value)
             elif action == "backspace":
                 self.vs_game.remove_letter()
             elif action == "enter":
-                if self.vs_game.game_over:
-                    prev = self.vs_game.target_word
-                    self.vs_game = vs_mode.VSGame(previous_word=prev)
-                else:
-                    self.vs_game.submit_guess()
+                self.vs_game.submit_guess()
 
         elif self.screen_state == "playing" and action == "click":
             if ui.HINT_BUTTON.collidepoint(value) and not self.hint_used:
@@ -153,10 +177,16 @@ class App:
                 self.error_message = f"Enter {word_length} letters."
 
         elif self.screen_state in ("won", "lost"):
-            if action == "enter" or (
+            if (
+                action == "click"
+                and end_screens.is_title_click(value)
+            ):
+                self.screen_state = "start"
+            elif action == "enter" or (
                 action == "click" and end_screens.is_retry_click(value)
             ):
                 self.screen_state = "difficulty"
+
 
     def draw_screen(self):
         """Draw new/updated screen state."""
@@ -186,6 +216,13 @@ class App:
 
         elif self.screen_state == "vs":
             ui.draw_vs_screen(self.screen, self.fonts, self.vs_game)
+            if self.vs_game is not None and self.vs_game.game_over:
+                end_screens.draw_vs_results_screen(
+                    self.screen,
+                    self.fonts,
+                    self.vs_game.winner,
+                    self.vs_game.target_word
+                )
 
         elif self.screen_state == "playing":
             ui.draw_game_placeholder(
@@ -224,7 +261,15 @@ class App:
                 self.screen, self.fonts, self.target_word, self.score
             )
 
+        if self.screen_state == "playing" or (
+            self.screen_state == "vs"
+            and self.vs_game is not None
+            and not self.vs_game.game_over
+        ):
+            ui.draw_exit_button(self.screen, self.fonts)
+
         pygame.display.flip()
+
 
     def run(self):
         """Run the main game loop until the window is closed."""

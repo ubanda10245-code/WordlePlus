@@ -5,7 +5,7 @@ import pygame
 # Window dimensions
 WIDTH, HEIGHT = 1280, 800
 
-# Colors
+# Colors (RGB tuples)
 BACKGROUND = (18, 18, 18)
 FONT_COLOR = (255, 255, 255)
 TILE_COLOR = (35, 35, 35)
@@ -14,16 +14,25 @@ CORRECT_COLOR = (83, 141, 78)
 PRESENT_COLOR = (181, 159, 59)
 ABSENT_COLOR = (58, 58, 60)
 ERROR_COLOR = (220, 70, 70)
+BUTTON_GREEN = (83, 190, 110)
+BUTTON_TEXT_COLOR = (18, 18, 18)
 
 # Game board dimensions
 ROWS = 5
 TILE_SIZE = 64
 TILE_GAP = 10
 
-# Requirement 13: Vowel hint button
-HINT_BUTTON = pygame.Rect(WIDTH // 2 - 100, 730, 200, 50)
+# Requirement 13: Vowel hint button (x, y, width, height)
+HINT_BUTTON = pygame.Rect(WIDTH // 2 - 110, 730, 220, 50)
+EXIT_BUTTON = pygame.Rect(WIDTH - 224, 24, 200, 60)
 
-# Difficulty selection buttons
+# Mode selection buttons (Requirement 16.1)
+MODE_BUTTONS = {
+    "SOLO": pygame.Rect(WIDTH // 2 - 140, 320, 280, 65),
+    "VS": pygame.Rect(WIDTH // 2 - 140, 415, 280, 65),
+}
+
+# Difficulty selection buttons (x, y, width, height)
 DIFFICULTY_BUTTONS = {
     "EASY": pygame.Rect(WIDTH // 2 - 140, 300, 280, 65),
     "MEDIUM": pygame.Rect(WIDTH // 2 - 140, 395, 280, 65),
@@ -41,15 +50,15 @@ def make_fonts():
 
 
 def draw_text(screen, text, font, color, center):
-    """Draws text on the screen.
-    - screen (pygame.Surface): The window to draw on
-    - text (str): Text to print
-    - font (pygame.font.Font): Desired font type
-    - color (tuple): RGB value
-    - center (tuple): X and Y position
-    """
+    """Draw text on the screen centered at *center*."""
     surface = font.render(text, True, color)
     screen.blit(surface, surface.get_rect(center=center))
+
+
+def draw_exit_button(screen, fonts):
+    """Draw the button that exits the game."""
+    pygame.draw.rect(screen, ERROR_COLOR, EXIT_BUTTON, border_radius=10)
+    draw_text(screen, "Exit Game", fonts["body"], FONT_COLOR, EXIT_BUTTON.center)
 
 
 def draw_start_screen(screen, fonts):
@@ -203,22 +212,20 @@ def draw_game_placeholder(
         )
 
     # Requirement 13: Display the hint button.
-    button_color = ABSENT_COLOR if hint_used else CORRECT_COLOR
-    pygame.draw.rect(screen, button_color, HINT_BUTTON, border_radius=8)
-    pygame.draw.rect(
-        screen, TILE_BORDER_COLOR, HINT_BUTTON, width=2, border_radius=8
-    )
+    button_color = ABSENT_COLOR if hint_used else BUTTON_GREEN
+    pygame.draw.rect(screen, button_color, HINT_BUTTON, border_radius=12)
+    if hint_used:
+        pygame.draw.rect(
+            screen, TILE_BORDER_COLOR, HINT_BUTTON, width=2, border_radius=12
+        )
     button_text = "Hint Used" if hint_used else "Reveal Vowels"
     draw_text(
-        screen, button_text, fonts["body"], FONT_COLOR, HINT_BUTTON.center
+        screen,
+        button_text,
+        fonts["body"],
+        FONT_COLOR if hint_used else BUTTON_TEXT_COLOR,
+        HINT_BUTTON.center
     )
-
-
-# Mode selection buttons (Requirement 16.1)
-MODE_BUTTONS = {
-    "SOLO": pygame.Rect(WIDTH // 2 - 140, 320, 280, 65),
-    "VS": pygame.Rect(WIDTH // 2 - 140, 415, 280, 65),
-}
 
 
 def draw_mode_screen(screen, fonts):
@@ -271,18 +278,12 @@ def draw_vs_screen(screen, fonts, vs_game):
         FONT_COLOR, (WIDTH // 2, 85)
     )
 
-    # Display active turn or final match outcome
+    # Display the active turn
+    #  final results are rendered by end_screens.
     if not vs_game.game_over:
         status_text = f"Player {vs_game.current_player}'s turn"
         status_color = CORRECT_COLOR if vs_game.current_player == 1 else PRESENT_COLOR
-    elif vs_game.winner == "TIE":
-        status_text = f"Tie Game! The word was {vs_game.target_word} (Press Enter for Rematch)"
-        status_color = PRESENT_COLOR
-    else:
-        status_text = f"Player {vs_game.winner} Wins! (Press Enter for Rematch)"
-        status_color = CORRECT_COLOR
-
-    draw_text(screen, status_text, fonts["body"], status_color, (WIDTH // 2, 160))
+        draw_text(screen, status_text, fonts["body"], status_color, (WIDTH // 2, 160))
 
     if vs_game.error_message:
         draw_text(
