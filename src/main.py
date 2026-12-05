@@ -10,6 +10,7 @@ import ui
 import vs_mode
 import word_manager
 import score_tracker
+import leaderboard
 
 FPS = 60
 
@@ -38,6 +39,7 @@ class App:
         self.score = 0
         self.hint_used = False
         self.vowel_hint = None
+        self.leaderboard_records = []
 
 
     def reset_game(self):
@@ -165,6 +167,14 @@ class App:
                     self.score += score_tracker.calculate_win_bonus(
                         len(self.guesses)
                     )
+                    if not leaderboard.record_game(
+                        self.screen,
+                        self.fonts["body"],
+                        len(self.guesses),
+                        self.score,
+                        self.difficulty,
+                    ):
+                        self.running = False
                     self.screen_state = "won"
                 elif game_logic.has_lost(
                     self.guesses, self.target_word
@@ -178,6 +188,13 @@ class App:
 
         elif self.screen_state in ("won", "lost"):
             if (
+                self.screen_state == "won"
+                and action == "click"
+                and end_screens.is_leaderboard_click(value)
+            ):
+                self.leaderboard_records = leaderboard.sort_saved_records()
+                self.screen_state = "leaderboard"
+            elif (
                 action == "click"
                 and end_screens.is_title_click(value)
             ):
@@ -186,6 +203,9 @@ class App:
                 action == "click" and end_screens.is_retry_click(value)
             ):
                 self.screen_state = "difficulty"
+        elif self.screen_state == "leaderboard":
+            if action == "click" and leaderboard.is_back_click(value):
+                self.screen_state = "won"
 
 
     def draw_screen(self):
@@ -247,6 +267,11 @@ class App:
                 score=self.score
             )
             end_screens.draw_win_screen(self.screen, self.fonts, self.score)
+
+        elif self.screen_state == "leaderboard":
+            leaderboard.draw_leaderboard_screen(
+                self.screen, self.fonts, self.leaderboard_records
+            )
 
         else:
             ui.draw_game_placeholder(
