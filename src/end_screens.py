@@ -18,6 +18,7 @@ CONFETTI_COLORS = [GREEN, YELLOW, PINK, BLUE, PURPLE, RED]
 # rect(x, y, width, height)
 RETRY_BUTTON = pygame.Rect(ui.WIDTH // 2 - 190, 565, 380, 70)
 TITLE_BUTTON = pygame.Rect(15, 15, 230, 60)
+LEADERBOARD_BUTTON = pygame.Rect(ui.WIDTH - 245, 15, 230, 60)
 
 
 def make_confetti(seed, count=70):
@@ -47,6 +48,18 @@ def draw_title_button(screen, fonts):
         fonts["body"],
         ui.BUTTON_TEXT_COLOR,
         TITLE_BUTTON.center
+    )
+
+
+def draw_leaderboard_button(screen, fonts):
+    """Draw the button that opens the leaderboard from the win screen."""
+    pygame.draw.rect(screen, GREEN, LEADERBOARD_BUTTON, border_radius=10)
+    ui.draw_text(
+        screen,
+        "Leaderboard",
+        fonts["body"],
+        ui.BUTTON_TEXT_COLOR,
+        LEADERBOARD_BUTTON.center
     )
 
 
@@ -106,6 +119,7 @@ def draw_win_screen(screen, fonts, score=0):
  
     draw_retry_button(screen, fonts)
     draw_title_button(screen, fonts)
+    draw_leaderboard_button(screen, fonts)
  
     return RETRY_BUTTON
 
@@ -188,6 +202,11 @@ def draw_vs_results_screen(screen, fonts, winner, target_word):
 def is_title_click(position):
     """Return whether *position* is inside the Title Screen button."""
     return TITLE_BUTTON.collidepoint(position)
+
+
+def is_leaderboard_click(position):
+    """Return whether *position* is inside the win-screen leaderboard button."""
+    return LEADERBOARD_BUTTON.collidepoint(position)
 
 
 def is_retry_click(position):

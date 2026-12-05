@@ -1,0 +1,11 @@
+tyt,1,110,HARD
+ffffffff,1,100,MEDIUM
+fff,1,100,MEDIUM
+bob,1,100,MEDIUM
+ppp,1,100,MEDIUM
+bbb,1,90,EASY
+bbb,2,90,EASY
+hhh,1,90,EASY
+aba,3,90,MEDIUM
+ttt,1,90,EASY
+aaa,3,80,MEDIUM
