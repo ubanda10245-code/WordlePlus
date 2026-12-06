@@ -40,6 +40,7 @@ class App:
         self.hint_used = False
         self.vowel_hint = None
         self.leaderboard_records = []
+        self.current_player_record = None
 
 
     def reset_game(self):
@@ -167,18 +168,24 @@ class App:
                     self.score += score_tracker.calculate_win_bonus(
                         len(self.guesses)
                     )
-                    if not leaderboard.record_game(
+
+                    self.current_player_record = leaderboard.record_game(
                         self.screen,
                         self.fonts["body"],
                         len(self.guesses),
                         self.score,
                         self.difficulty,
-                    ):
+                    )
+
+                    if self.current_player_record is None:
                         self.running = False
+
                     self.screen_state = "won"
+
                 elif game_logic.has_lost(
                     self.guesses, self.target_word
                 ):
+
                     self.screen_state = "lost"
 
                 self.current_guess = ""
@@ -192,7 +199,14 @@ class App:
                 and action == "click"
                 and end_screens.is_leaderboard_click(value)
             ):
-                self.leaderboard_records = leaderboard.sort_saved_records()
+                sorted_records = leaderboard.sort_saved_records()
+
+                self.leaderboard_records = leaderboard.get_leaderboard_entries(
+                    sorted_records,
+                    self.difficulty,
+                    self.current_player_record,
+                )
+
                 self.screen_state = "leaderboard"
             elif (
                 action == "click"
@@ -270,7 +284,7 @@ class App:
 
         elif self.screen_state == "leaderboard":
             leaderboard.draw_leaderboard_screen(
-                self.screen, self.fonts, self.leaderboard_records
+                self.screen, self.fonts, self.leaderboard_records, self.current_player_record
             )
 
         else:

@@ -95,7 +95,9 @@ def save_game_record(
         records.write(f"{name},{guesses_used},{score},{difficulty}\n")
 
 
+
 def sort_saved_records(records_file=RECORDS_FILE):
+    """Read saved records and sort by score, then by fewest guesses."""
     path = Path(records_file)
     entries = []
 
@@ -103,54 +105,172 @@ def sort_saved_records(records_file=RECORDS_FILE):
         for line_number, line in enumerate(records, start=1):
             if not line.strip():
                 continue
+
             fields = line.rstrip("\r\n").split(",")
+
             if len(fields) != 4:
-                raise ValueError(f"Invalid game record on line {line_number}.")
+                raise ValueError(
+                    f"Invalid game record on line {line_number}."
+                )
+
             name, guesses, score, difficulty = fields
+
             try:
-                entries.append((name, int(guesses), int(score), difficulty))
+                entries.append(
+                    (name, int(guesses), int(score), difficulty)
+                )
             except ValueError as error:
                 raise ValueError(
                     f"Invalid numeric value in game record on line {line_number}."
                 ) from error
 
-    entries.sort(key=lambda entry: entry[2], reverse=True)
+    # Highest score first; use fewest guesses to break score ties.
+    # Alphabetical name is a deterministic third tie-breaker.
+    entries.sort(
+        key=lambda entry: (
+            -entry[2],
+            entry[1],
+            entry[0].casefold()
+        )
+    )
+
+    # Save the sorted records back to the local file.
     with path.open("w", encoding="utf-8", newline="\n") as records:
         for name, guesses, score, difficulty in entries:
-            records.write(f"{name},{guesses},{score},{difficulty}\n")
+            records.write(
+                f"{name},{guesses},{score},{difficulty}\n"
+            )
 
     return entries
 
 
-def draw_leaderboard_screen(screen, fonts, entries):
+def get_leaderboard_entries(
+    entries, difficulty, current_player_record=None
+):
+    """Return the top five records for a difficulty and include the current player."""
+    filtered_entries = [
+        entry for entry in entries
+        if entry[3].upper() == difficulty.upper()
+    ]
+
+    # Select the five highest-ranked records.
+    leaderboard_entries = filtered_entries[:5]
+
+    # Include the current player's record if it is not already displayed.
+    if (
+        current_player_record is not None
+        and current_player_record[3].upper() == difficulty.upper()
+        and current_player_record not in leaderboard_entries
+    ):
+        leaderboard_entries.append(current_player_record)
+
+    return leaderboard_entries
+
+
+
+
+def draw_leaderboard_screen(
+    screen, fonts, entries, current_player_record=None
+):
+    """Display the leaderboard with player rankings, guesses, and scores."""
     screen.fill(ui.BACKGROUND)
-    pygame.draw.rect(screen, ui.BUTTON_GREEN, BACK_BUTTON, border_radius=10)
-    ui.draw_text(
-        screen, "Back", fonts["body"], ui.BUTTON_TEXT_COLOR,
-        BACK_BUTTON.center
+
+    pygame.draw.rect(
+        screen, ui.BUTTON_GREEN, BACK_BUTTON, border_radius=10
     )
+
     ui.draw_text(
-        screen, "Leaderboard", fonts["title"], FONT_COLOR,
-        (ui.WIDTH // 2, 135)    )
+        screen,
+        "Back",
+        fonts["body"],
+        ui.BUTTON_TEXT_COLOR,
+        BACK_BUTTON.center,
+    )
 
+    ui.draw_text(
+        screen,
+        "Leaderboard",
+        fonts["title"],
+        FONT_COLOR,
+        (ui.WIDTH // 2, 135),
+    )
 
-    visible_entries = entries[:MAX_DISPLAYED_RECORDS]
-    if not visible_entries:
+    if not entries:
         ui.draw_text(
-            screen, "No scores saved yet.", fonts["body"], FONT_COLOR,
-            (ui.WIDTH // 2, 300)
+            screen,
+            "No scores saved yet.",
+            fonts["body"],
+            FONT_COLOR,
+            (ui.WIDTH // 2, 300),
         )
         return
 
-    for place, entry in enumerate(visible_entries, start=1):
-        name, _, score, _ = entry
+    # Display column headings.
+    ui.draw_text(
+        screen, "Rank", fonts["body"], FONT_COLOR, (220, 215)
+    )
+    ui.draw_text(
+        screen, "Player", fonts["body"], FONT_COLOR, (420, 215)
+    )
+    ui.draw_text(
+        screen, "Guesses", fonts["body"], FONT_COLOR, (690, 215)
+    )
+    ui.draw_text(
+        screen, "Score", fonts["body"], FONT_COLOR, (950, 215)
+    )
+
+    # Display each leaderboard entry.
+    for index, entry in enumerate(entries):
+        name, guesses, score, difficulty = entry
+
+        is_current_player = (
+            current_player_record is not None
+            and entry == current_player_record
+        )
+
+        rank = index + 1
+
+        if is_current_player:
+            rank_text = "You" if rank > 5 else str(rank)
+        else:
+            rank_text = str(rank)
+
+        y_position = 270 + index * 65
+
         ui.draw_text(
             screen,
-            f"{place}. {name} {score}",
+            rank_text,
             fonts["body"],
             FONT_COLOR,
-            (ui.WIDTH // 2, 265 + (place - 1) * 45),
+            (220, y_position),
         )
+
+        player_text = f"{name} (You)" if is_current_player else name
+
+        ui.draw_text(
+            screen,
+            player_text,
+            fonts["body"],
+            FONT_COLOR,
+            (420, y_position),
+        )
+
+        ui.draw_text(
+            screen,
+            str(guesses),
+            fonts["body"],
+            FONT_COLOR,
+            (690, y_position),
+        )
+
+        ui.draw_text(
+            screen,
+            str(score),
+            fonts["body"],
+            FONT_COLOR,
+            (950, y_position),
+        )
+
 
 
 def is_back_click(position):
@@ -158,11 +278,19 @@ def is_back_click(position):
     return BACK_BUTTON.collidepoint(position)
 
 
+
 def record_game(screen, font, guesses_used, score, difficulty):
-    """Prompt for a name and save the completed game; return False if quitting."""
+    """Prompt for a name and save the completed game record."""
     player_name = prompt_player_name(screen, font)
+
     if player_name is None:
-        return False
+        return None
 
     save_game_record(player_name, guesses_used, score, difficulty)
-    return True
+
+    return (
+        player_name,
+        guesses_used,
+        score,
+        difficulty
+    )
