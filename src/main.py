@@ -11,12 +11,15 @@ import vs_mode
 import word_manager
 import score_tracker
 import leaderboard
+import records
 
 FPS = 60
 
 class App:
+    """Owns the game window, session state, and main event/render loop."""
+
     def __init__(self):
-        """Create main window."""
+        """Initialize Pygame, the window, and a fresh application state."""
         pygame.init()
 
         self.screen = pygame.display.set_mode((ui.WIDTH, ui.HEIGHT))
@@ -44,7 +47,11 @@ class App:
 
 
     def reset_game(self):
-        """Start a new game with an empty board and a new target word."""
+        """Choose a target and reset solo-game input, score, and hint state.
+
+        Preconditions:
+            The difficulty is selected or can fall back to MEDIUM.
+        """
         self.target_word = word_manager.choose_word(
             self.target_word, self.difficulty or "MEDIUM"
         )
@@ -64,7 +71,7 @@ class App:
             if self.difficulty else 5
         )
 
-        # handle quitting or returning to the start screen
+        # Handle quitting and the in-game exit button.
         if action == "quit":
             self.running = False
         elif (
@@ -81,11 +88,11 @@ class App:
         ):
             self.screen_state = "start"
 
-        # Requirement 16.1: Navigate from start screen to mode selection screen
+        # Move from the title into mode selection.
         elif self.screen_state == "start" and action == "enter":
             self.screen_state = "mode"
 
-        # Requirement 16.1 & 16.2: Handle SOLO or VS selection
+        # Start solo difficulty selection or initialize a VS match.
         elif self.screen_state == "mode":
             selected_mode = None
 
@@ -114,7 +121,7 @@ class App:
                 self.reset_game()
                 self.screen_state = "playing"
 
-        # Requirement 16: VS mode gameplay controls
+        # Route input to the active VS match or handle its finished-state controls.
         elif self.screen_state == "vs" and self.vs_game is not None:
             if (
                 self.vs_game.game_over
@@ -136,6 +143,7 @@ class App:
             elif action == "enter":
                 self.vs_game.submit_guess()
 
+        # Update the solo guess, optional hint, and scoring state.
         elif self.screen_state == "playing" and action == "click":
             if ui.HINT_BUTTON.collidepoint(value) and not self.hint_used:
                 self.vowel_hint = game_logic.get_vowel_hint(
@@ -194,12 +202,13 @@ class App:
                 self.error_message = f"Enter {word_length} letters."
 
         elif self.screen_state in ("won", "lost"):
+            # From a completed solo game, open results, return to title, or retry.
             if (
                 self.screen_state == "won"
                 and action == "click"
                 and end_screens.is_leaderboard_click(value)
             ):
-                sorted_records = leaderboard.sort_saved_records()
+                sorted_records = records.sort_saved_records()
 
                 self.leaderboard_records = leaderboard.get_leaderboard_entries(
                     sorted_records,
@@ -230,6 +239,7 @@ class App:
             if self.difficulty else 5
         )
 
+        # Render the selected screen, adding overlays for completed games.
         if self.screen_state == "start":
             ui.draw_start_screen(self.screen, self.fonts)
 

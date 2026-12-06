@@ -1,12 +1,10 @@
-"""Prompt for and persist completed WordlePlus game records."""
-
-from pathlib import Path
+"""Prompt for and display completed WordlePlus game records."""
 
 import pygame
 
+import records
 import ui
 
-RECORDS_FILE = Path(__file__).with_name("game_records.txt")
 BACKGROUND = (18, 18, 18)
 FONT_COLOR = (255, 255, 255)
 ERROR_COLOR = (220, 70, 70)
@@ -17,18 +15,29 @@ MAX_DISPLAYED_RECORDS = 10
 
 
 def prompt_player_name(screen, font):
+    """Collect and return a three-letter uppercase name.
+
+    Preconditions:
+        Pygame is initialized; `screen` is a display surface 
+        and `font` is a Pygame font.
+
+    Return:
+        Three uppercase ASCII letters when Enter confirms a valid name, 
+        or None if the player quits.
+    """
     player_name = ""
     error_message = ""
     clock = pygame.time.Clock()
     width, height = screen.get_size()
 
     while True:
-        for event in pygame.event.get(): #if player quits game at name screen completes name as none 
+        # Accept letters, allow corrections, and confirm only a three-letter name.
+        for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return None
             if event.type != pygame.KEYDOWN:
                 continue
-            #validates player name length
+
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                 if len(player_name) == PLAYER_NAME_LENGTH:
                     return player_name
@@ -45,13 +54,16 @@ def prompt_player_name(screen, font):
                 and event.unicode.isascii()
                 and event.unicode.isalpha()
             ):
-                player_name += event.unicode
+                player_name += event.unicode.upper()
                 error_message = ""
 
+        # Draw title and prompt for player name
         screen.fill(BACKGROUND)
         prompt = font.render(
-            "Game complete! Enter your name:", True, FONT_COLOR
+            "Game complete! Enter your Player name as 3 letters:", True, FONT_COLOR
         )
+
+        # Draw the prompt, entered name, and instructions on the screen
         entered_name = font.render(player_name, True, FONT_COLOR)
         instruction = font.render("Press Enter to save", True, FONT_COLOR)
         screen.blit(
@@ -64,6 +76,8 @@ def prompt_player_name(screen, font):
             instruction,
             instruction.get_rect(center=(width // 2, height // 2 + 60)),
         )
+
+        # Display any validation feedback if the name is not valid.
         if error_message:
             error = font.render(error_message, True, ERROR_COLOR)
             screen.blit(
@@ -73,90 +87,26 @@ def prompt_player_name(screen, font):
         clock.tick(30)
 
 
-def save_game_record(
-    player_name, guesses_used, score, difficulty, records_file=RECORDS_FILE
-):
+def get_leaderboard_entries(entries, difficulty, current_player_record=None):
+    """Select ranked entries for one difficulty, keeping the current player's record.
 
-    name = player_name.strip()
-    if (
-        len(name) != PLAYER_NAME_LENGTH
-        or not name.isascii()
-        or not name.isalpha()
-    ):
-        raise ValueError("Player name must be exactly three letters.")
-    if not isinstance(guesses_used, int) or guesses_used < 1:
-        raise ValueError("Guesses used must be a positive integer.")
-    if not isinstance(score, int):
-        raise ValueError("Score must be an integer.")
-    if difficulty not in ("EASY", "MEDIUM", "HARD"):
-        raise ValueError("Difficulty must be EASY, MEDIUM, or HARD.")
+    Preconditions:
+        `entries` is ranked highest-first and contains four-item records;
+        `difficulty` values are strings.
 
-    with Path(records_file).open("a", encoding="utf-8", newline="\n") as records:
-        records.write(f"{name},{guesses_used},{score},{difficulty}\n")
-
-
-
-def sort_saved_records(records_file=RECORDS_FILE):
-    """Read saved records and sort by score, then by fewest guesses."""
-    path = Path(records_file)
-    entries = []
-
-    with path.open("r", encoding="utf-8", newline="") as records:
-        for line_number, line in enumerate(records, start=1):
-            if not line.strip():
-                continue
-
-            fields = line.rstrip("\r\n").split(",")
-
-            if len(fields) != 4:
-                raise ValueError(
-                    f"Invalid game record on line {line_number}."
-                )
-
-            name, guesses, score, difficulty = fields
-
-            try:
-                entries.append(
-                    (name, int(guesses), int(score), difficulty)
-                )
-            except ValueError as error:
-                raise ValueError(
-                    f"Invalid numeric value in game record on line {line_number}."
-                ) from error
-
-    # Highest score first; use fewest guesses to break score ties.
-    # Alphabetical name is a deterministic third tie-breaker.
-    entries.sort(
-        key=lambda entry: (
-            -entry[2],
-            entry[1],
-            entry[0].casefold()
-        )
-    )
-
-    # Save the sorted records back to the local file.
-    with path.open("w", encoding="utf-8", newline="\n") as records:
-        for name, guesses, score, difficulty in entries:
-            records.write(
-                f"{name},{guesses},{score},{difficulty}\n"
-            )
-
-    return entries
-
-
-def get_leaderboard_entries(
-    entries, difficulty, current_player_record=None
-):
-    """Return the top five records for a difficulty and include the current player."""
+    Return:
+        The first five matching records, plus `current_player_record` if it
+        matches the difficulty and is not already in those five.
+    """
     filtered_entries = [
         entry for entry in entries
         if entry[3].upper() == difficulty.upper()
     ]
 
-    # Select the five highest-ranked records.
+    # Keep the five highest-ranked records for this difficulty.
     leaderboard_entries = filtered_entries[:5]
 
-    # Include the current player's record if it is not already displayed.
+    # Include the current player's record if it is not already in the top five.
     if (
         current_player_record is not None
         and current_player_record[3].upper() == difficulty.upper()
@@ -167,18 +117,25 @@ def get_leaderboard_entries(
     return leaderboard_entries
 
 
+def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
+    """Display leaderboard entries and mark the current player. 
+    Only the top five entries are shown, but the current player's record is always visible.
 
-
-def draw_leaderboard_screen(
-    screen, fonts, entries, current_player_record=None
-):
-    """Display the leaderboard with player rankings, guesses, and scores."""
+    Preconditions:
+        `screen` is a Pygame surface, 
+        `fonts` contains `body` and `title` fonts,
+        and each entry is a (name, guesses, score, difficulty) record.
+    
+    Return:
+        None if there are no entries, otherwise the rectangle used by the Back button.
+    """
     screen.fill(ui.BACKGROUND)
 
     pygame.draw.rect(
         screen, ui.BUTTON_GREEN, BACK_BUTTON, border_radius=10
     )
 
+    # Draw the back button
     ui.draw_text(
         screen,
         "Back",
@@ -187,6 +144,7 @@ def draw_leaderboard_screen(
         BACK_BUTTON.center,
     )
 
+    # Draw the leaderboard title
     ui.draw_text(
         screen,
         "Leaderboard",
@@ -205,7 +163,7 @@ def draw_leaderboard_screen(
         )
         return
 
-    # Display column headings.
+    # Label the columns before drawing the ranked rows.
     ui.draw_text(
         screen, "Rank", fonts["body"], FONT_COLOR, (220, 215)
     )
@@ -219,7 +177,7 @@ def draw_leaderboard_screen(
         screen, "Score", fonts["body"], FONT_COLOR, (950, 215)
     )
 
-    # Display each leaderboard entry.
+    # Draw each row and distinguish the current player's record.
     for index, entry in enumerate(entries):
         name, guesses, score, difficulty = entry
 
@@ -237,6 +195,7 @@ def draw_leaderboard_screen(
 
         y_position = 270 + index * 65
 
+        # Draw the rank, player name, guesses, and score for this row.
         ui.draw_text(
             screen,
             rank_text,
@@ -247,6 +206,7 @@ def draw_leaderboard_screen(
 
         player_text = f"{name} (You)" if is_current_player else name
 
+        # Draw the player name, guesses, and score for this row.
         ui.draw_text(
             screen,
             player_text,
@@ -255,6 +215,7 @@ def draw_leaderboard_screen(
             (420, y_position),
         )
 
+        # Draw the guesses for this row.
         ui.draw_text(
             screen,
             str(guesses),
@@ -263,6 +224,7 @@ def draw_leaderboard_screen(
             (690, y_position),
         )
 
+        # Draw the score for this row.
         ui.draw_text(
             screen,
             str(score),
@@ -272,24 +234,27 @@ def draw_leaderboard_screen(
         )
 
 
-
 def is_back_click(position):
-    """Return whether *position* is inside the leaderboard back button."""
+    """Return whether an (x, y) position is inside the back button."""
     return BACK_BUTTON.collidepoint(position)
 
 
-
 def record_game(screen, font, guesses_used, score, difficulty):
-    """Prompt for a name and save the completed game record."""
+    """Prompt for and save a completed game record.
+
+    Return:
+        The current player's (name, guesses, score, difficulty) record, 
+        or None if the player quits the name prompt.
+    """
     player_name = prompt_player_name(screen, font)
 
     if player_name is None:
         return None
 
-    save_game_record(player_name, guesses_used, score, difficulty)
+    records.save_game_record(player_name, guesses_used, score, difficulty)
 
     return (
-        player_name,
+        player_name.upper(),
         guesses_used,
         score,
         difficulty

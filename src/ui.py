@@ -41,7 +41,11 @@ DIFFICULTY_BUTTONS = {
 
 
 def make_fonts():
-    """Dictionary of font types."""
+    """Create the title, body, and tile fonts used by the interface.
+
+    Returns:
+        A mapping with `title`, `body`, and `tile` Pygame fonts.
+    """
     return {
         "title": pygame.font.Font(None, 120),
         "body": pygame.font.Font(None, 40),
@@ -50,34 +54,51 @@ def make_fonts():
 
 
 def draw_text(screen, text, font, color, center):
-    """Draw text on the screen centered at *center*."""
+    """Draw text centered at the given screen position.
+
+    Preconditions:
+        `screen` is a Pygame surface,
+        `font` is a Pygame font, 
+        and `center` is an (x, y) position.
+    """
     surface = font.render(text, True, color)
     screen.blit(surface, surface.get_rect(center=center))
 
 
 def draw_exit_button(screen, fonts):
-    """Draw the button that exits the game."""
+    """Draw the exit button using the body font.
+
+    Preconditions:
+        `fonts` contains a `body` font.
+    """
     pygame.draw.rect(screen, ERROR_COLOR, EXIT_BUTTON, border_radius=10)
-    draw_text(screen, "Exit Game", fonts["body"], FONT_COLOR, EXIT_BUTTON.center)
+    draw_text(
+        screen, "Exit Game", fonts["body"], FONT_COLOR, EXIT_BUTTON.center
+        )
 
 
 def draw_start_screen(screen, fonts):
-    """Start screen that displays program name and prompts the user to play.
+    """Draw the title screen and its Enter-to-play prompt.
+
+    Preconditions:
+        `fonts` contains `title` and `body` fonts.
     """
     screen.fill(BACKGROUND)
 
     draw_text(
-        screen, "WordlePlus", fonts["title"],
-        FONT_COLOR, (WIDTH // 2, 220)
-    )
+        screen, "WordlePlus", fonts["title"],FONT_COLOR, (WIDTH // 2, 220)
+        )
     draw_text(
-        screen, "Press Enter to play", fonts["body"],
-        FONT_COLOR, (WIDTH // 2, 330)
-    )
+        screen, "Press Enter to play", fonts["body"],FONT_COLOR, (WIDTH // 2, 330)
+        )
 
 
 def draw_difficulty_screen(screen, fonts):
-    """Display difficulty selection screen with EASY, MEDIUM, and HARD options."""
+    """Draw the Easy, Medium, and Hard selection screen.
+
+    Preconditions:
+        `fonts` contains `title` and `body` fonts.
+    """
     # Clear the previous game before showing difficulty selection.
     screen.fill(BACKGROUND)
     overlay = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
@@ -85,13 +106,11 @@ def draw_difficulty_screen(screen, fonts):
     screen.blit(overlay, (0, 0))
 
     draw_text(
-        screen, "Select Difficulty", fonts["title"],
-        FONT_COLOR, (WIDTH // 2, 160)
+        screen, "Select Difficulty", fonts["title"], FONT_COLOR, (WIDTH // 2, 160)
     )
 
     draw_text(
-        screen, "Choose a difficulty to begin:", fonts["body"],
-        FONT_COLOR, (WIDTH // 2, 235)
+        screen, "Choose a difficulty to begin:", fonts["body"], FONT_COLOR, (WIDTH // 2, 235)
     )
 
     button_colors = {
@@ -115,7 +134,11 @@ def draw_difficulty_screen(screen, fonts):
 
 
 def get_difficulty_click(position):
-    """Return 'EASY', 'MEDIUM', or 'HARD' if *position* clicks a button, else None."""
+    """Return the clicked difficulty, or ``None`` if no button was clicked.
+
+    Args:
+        position: An (x, y) screen position.
+    """
     for difficulty, rect in DIFFICULTY_BUTTONS.items():
         if rect.collidepoint(position):
             return difficulty
@@ -129,6 +152,11 @@ def draw_game_board(screen, current_guess, fonts, guesses=None, word_length=5):
         screen (pygame.Surface): The game window.
         current_guess (str): Letters currently entered by the player.
         guesses (list): Submitted guesses and their evaluated letter states.
+        word_length (int): Number of letter tiles in each row.
+
+    Preconditions:
+        Each submitted guess is a (word, states) pair with at least
+        `word_length` letters and states.
     """
     # Calculate the total board dimensions.
     board_width = word_length * TILE_SIZE + (word_length - 1) * TILE_GAP
@@ -146,7 +174,9 @@ def draw_game_board(screen, current_guess, fonts, guesses=None, word_length=5):
             tile = pygame.Rect(x, y, TILE_SIZE, TILE_SIZE)
 
             letter = ""
-            color = TILE_COLOR
+            color = TILE_COLOR 
+
+            # Fill the tile with the appropriate color based on the guess state or current guess.
             if guesses and row < len(guesses):
                 word, states = guesses[row]
                 letter = word[col]
@@ -179,7 +209,13 @@ def draw_game_placeholder(
     vowel_hint=None,
     hint_used=False
 ):
-    """Display the game board, instructions, score, and vowel hint."""
+    """Draw the solo game board, status, score, and optional vowel hint.
+
+    Preconditions:
+        `fonts` contains `body` and `tile` fonts; 
+        `guesses` uses (word, states) pairs;
+        `vowel_hint` matches the word length.
+    """
     screen.fill(BACKGROUND)
     draw_text(
         screen,
@@ -188,6 +224,7 @@ def draw_game_placeholder(
         FONT_COLOR,
         (WIDTH // 2, 170)
     )
+
     draw_text(
         screen, f"Score: {score}", fonts["body"], (245, 205, 85),
         (WIDTH // 2, 245)
@@ -201,7 +238,7 @@ def draw_game_placeholder(
 
     draw_game_board(screen, current_guess, fonts, guesses, word_length)
 
-    # Requirement 13.1: Display vowel positions.
+    # Keep the revealed vowel positions visible above the hint button.
     if vowel_hint is not None:
         hint_text = "  ".join(
             letter if letter else "_" for letter in vowel_hint
@@ -211,7 +248,7 @@ def draw_game_placeholder(
             (WIDTH // 2, 680)
         )
 
-    # Requirement 13: Display the hint button.
+    # Change the control's appearance and label after the one-time hint is used.
     button_color = ABSENT_COLOR if hint_used else BUTTON_GREEN
     pygame.draw.rect(screen, button_color, HINT_BUTTON, border_radius=12)
     if hint_used:
@@ -219,6 +256,7 @@ def draw_game_placeholder(
             screen, TILE_BORDER_COLOR, HINT_BUTTON, width=2, border_radius=12
         )
     button_text = "Hint Used" if hint_used else "Reveal Vowels"
+
     draw_text(
         screen,
         button_text,
@@ -229,7 +267,11 @@ def draw_game_placeholder(
 
 
 def draw_mode_screen(screen, fonts):
-    """Display mode selection screen with SOLO and VS options (Requirement 16.1)."""
+    """Draw the Solo/VS selection screen.
+
+    Preconditions:
+        `fonts` contains `title` and `body` fonts.
+    """
     screen.fill(BACKGROUND)
 
     draw_text(
@@ -262,7 +304,11 @@ def draw_mode_screen(screen, fonts):
 
 
 def get_mode_click(position):
-    """Return 'SOLO' or 'VS' if position clicks a mode button, else None."""
+    """Return the selected mode, or `None` if no mode button was clicked.
+
+    Args:
+        position: An (x, y) screen position.
+    """
     for mode, rect in MODE_BUTTONS.items():
         if rect.collidepoint(position):
             return mode
@@ -270,7 +316,12 @@ def get_mode_click(position):
 
 
 def draw_vs_screen(screen, fonts, vs_game):
-    """Draw the VS mode board, turn indicator, player labels, and outcome (Requirement 16)."""
+    """Draw the VS board, active turn, player labels, and guess feedback.
+
+    Preconditions:
+        `fonts` contains `body` and `tile` fonts; 
+        `vs_game` provides the match state, current guess, and submitted (player, word, states) rows.
+    """
     screen.fill(BACKGROUND)
 
     draw_text(
@@ -300,7 +351,7 @@ def draw_vs_screen(screen, fonts, vs_game):
     start_y = (HEIGHT - board_height) // 2 + 55
 
     for row in range(vs_rows):
-        # Show P1 / P2 label beside submitted rows
+        # Identify which player submitted each completed row.
         if row < len(vs_game.guesses):
             player_num, word, states = vs_game.guesses[row]
             label_y = start_y + row * (TILE_SIZE + TILE_GAP) + TILE_SIZE // 2

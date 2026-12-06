@@ -1,18 +1,23 @@
-'''
-This module handles all input events from the user.
-'''
+"""This module handles all input events from the user."""
 
 import pygame
 
 
 def get_actions():
-    """Get a list of actions corresponding to pygame events.
+    """Translate queued Pygame events into game actions.
+
+    Preconditions:
+        Pygame is initialized and its event subsystem is available.
 
     Returns:
-        List[tuple]: A list of (action, value) tuples.
+        A list of (action, value) tuples in event order.
+        Actions are `quit`, `enter`, `backspace`, `letter`, or `click`.
+        Values are `None` for quit/enter/backspace, uppercase letters for letter actions, and
+        screen coordinates for click actions.
     """
     actions = []
 
+    # Normalize supported quit, keyboard, and primary-button events.
     for event in pygame.event.get():
 
         # Handle quit
@@ -30,7 +35,7 @@ def get_actions():
             elif event.key == pygame.K_BACKSPACE:
                 actions.append(("backspace", None))
 
-            # Handle individual letter keys
+            # Ignore non-ASCII, non-letter, and multi-character key events.
             elif (
                 len(getattr(event, "unicode", "")) == 1
                 and getattr(event, "unicode", "").isascii()
@@ -38,9 +43,8 @@ def get_actions():
             ):
                 actions.append(("letter", event.unicode.upper()))
 
-        # Handle mouse clicks, including the Retry button.
+        # Handle mouse click
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            
             actions.append(("click", event.pos))
 
     return actions

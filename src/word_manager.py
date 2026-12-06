@@ -5,7 +5,7 @@ import random
 
 BASE_DIR = Path(__file__).resolve().parent
 
-# (dictionary_path, word_length)
+# Each difficulty maps to its word list and required answer length.
 DIFFICULTY_CONFIG = {
     "EASY": (BASE_DIR / "word_dictionary_easy.txt", 4),
     "MEDIUM": (BASE_DIR / "word_dictionary_medium.txt", 5),
@@ -14,11 +14,15 @@ DIFFICULTY_CONFIG = {
 
 
 def get_words(difficulty="MEDIUM"):
-    """Return usable words matching the word length for *difficulty*."""
+    """Load uppercase words that match the difficulty.
+    Returns:
+        Alphabetic words of the configured length, normalized to uppercase.
+    """
     dictionary_path, word_length = DIFFICULTY_CONFIG.get(
         difficulty.upper(), DIFFICULTY_CONFIG["MEDIUM"]
     )
     with dictionary_path.open(encoding="utf-8") as dictionary:
+        # Normalize entries and discard words that do not meet the game format.
         return [
             word.strip().upper()
             for word in dictionary
@@ -27,12 +31,17 @@ def get_words(difficulty="MEDIUM"):
 
 
 def choose_word(previous_word=None, difficulty="MEDIUM"):
-    """Choose a target word for *difficulty*, avoiding the previous target when possible."""
+    """Choose a random target, avoiding the previous word when possible.
+
+    Returns:
+        A randomly selected uppercase word from the chosen dictionary,
+        that is not the same as previous_word unless it is the only option.
+    """
     words = get_words(difficulty)
     choices = [word for word in words if word != previous_word]
     selected_word = random.choice(choices or words)
 
     # Debug chosen word for testing.
-    print(f"Chosen word: {selected_word}")
+    # print(f"Chosen word: {selected_word}")
 
     return selected_word
