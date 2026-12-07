@@ -87,31 +87,26 @@ def prompt_player_name(screen, font):
         clock.tick(30)
 
 
-def get_leaderboard_entries(entries, difficulty, current_player_record=None):
-    """Select ranked entries for one difficulty, keeping the current player's record.
+def get_leaderboard_entries(entries, difficulty=None, current_player_record=None):
+    """Select the five highest scores and keep the current player's record last.
 
     Preconditions:
         `entries` is ranked highest-first and contains four-item records;
-        `difficulty` values are strings.
+        `difficulty` is an optional difficulty filter.
 
     Return:
-        The first five matching records, plus `current_player_record` if it
-        matches the difficulty and is not already in those five.
+        The first five matching records, followed by the current player's
+        record when supplied.
     """
-    filtered_entries = [
-        entry for entry in entries
-        if entry[3].upper() == difficulty.upper()
+    filtered_entries = entries if difficulty is None else [
+        entry for entry in entries if entry[3].upper() == difficulty.upper()
     ]
 
     # Keep the five highest-ranked records for this difficulty.
     leaderboard_entries = filtered_entries[:5]
 
-    # Include the current player's record if it is not already in the top five.
-    if (
-        current_player_record is not None
-        and current_player_record[3].upper() == difficulty.upper()
-        and current_player_record not in leaderboard_entries
-    ):
+    # Always show the current player's record separately after the ranked rows.
+    if current_player_record is not None:
         leaderboard_entries.append(current_player_record)
 
     return leaderboard_entries
@@ -165,17 +160,18 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
 
     # Label the columns before drawing the ranked rows.
     ui.draw_text(
-        screen, "Rank", fonts["body"], FONT_COLOR, (220, 215)
+        screen, "Rank", fonts["body"], FONT_COLOR, (155, 215)
     )
     ui.draw_text(
-        screen, "Player", fonts["body"], FONT_COLOR, (420, 215)
+        screen, "Player", fonts["body"], FONT_COLOR, (365, 215)
     )
     ui.draw_text(
-        screen, "Guesses", fonts["body"], FONT_COLOR, (690, 215)
+        screen, "Guesses", fonts["body"], FONT_COLOR, (620, 215)
     )
     ui.draw_text(
-        screen, "Score", fonts["body"], FONT_COLOR, (950, 215)
+        screen, "Score", fonts["body"], FONT_COLOR, (835, 215)
     )
+    ui.draw_text(screen, "Difficulty", fonts["body"], FONT_COLOR, (1060, 215))
 
     # Draw each row and distinguish the current player's record.
     for index, entry in enumerate(entries):
@@ -184,14 +180,11 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
         is_current_player = (
             current_player_record is not None
             and entry == current_player_record
+            and index == len(entries) - 1
         )
 
-        rank = index + 1
-
-        if is_current_player:
-            rank_text = "You" if rank > 5 else str(rank)
-        else:
-            rank_text = str(rank)
+        is_separate_current = is_current_player and index >= 5
+        rank_text = "You" if is_separate_current else str(index + 1)
 
         y_position = 270 + index * 65
 
@@ -201,7 +194,7 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
             rank_text,
             fonts["body"],
             FONT_COLOR,
-            (220, y_position),
+            (155, y_position),
         )
 
         player_text = f"{name} (You)" if is_current_player else name
@@ -212,7 +205,7 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
             player_text,
             fonts["body"],
             FONT_COLOR,
-            (420, y_position),
+            (365, y_position),
         )
 
         # Draw the guesses for this row.
@@ -221,7 +214,7 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
             str(guesses),
             fonts["body"],
             FONT_COLOR,
-            (690, y_position),
+            (620, y_position),
         )
 
         # Draw the score for this row.
@@ -230,8 +223,9 @@ def draw_leaderboard_screen(screen, fonts, entries, current_player_record=None):
             str(score),
             fonts["body"],
             FONT_COLOR,
-            (950, y_position),
+            (835, y_position),
         )
+        ui.draw_text(screen, difficulty.title(), fonts["body"], FONT_COLOR, (1060, y_position))
 
 
 def is_back_click(position):

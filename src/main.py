@@ -212,8 +212,7 @@ class App:
 
                 self.leaderboard_records = leaderboard.get_leaderboard_entries(
                     sorted_records,
-                    self.difficulty,
-                    self.current_player_record,
+                    current_player_record=self.current_player_record,
                 )
 
                 self.screen_state = "leaderboard"
